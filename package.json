@@ -1,0 +1,29 @@
+{
+  "name": "application",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22.10.0"
+  },
+  "scripts": {
+    "prepare": "lefthook install",
+    "start": "turbo start",
+    "build": "turbo build",
+    "release": "bumpp"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "@types/node": "^24.3.1",
+    "bumpp": "^10.2.3",
+    "eslint": "^9.35.0",
+    "lefthook": "^1.13.0",
+    "tsx": "^4.20.5",
+    "turbo": "^2.5.6",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4",
+    "witheslint": "^1.21.0"
+  }
+}

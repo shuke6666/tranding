@@ -1,0 +1,26 @@
+{
+  "ignorePaths": [
+    "node_modules",
+    "dist"
+  ],
+  "words": [
+    "arrayify",
+    "bumpp",
+    "changelogithub",
+    "commitlint",
+    "cronpilot",
+    "esbuild",
+    "iconify",
+    "lefthook",
+    "libsql",
+    "orpc",
+    "pglite",
+    "radashi",
+    "solidjs",
+    "tinyexec",
+    "trixie",
+    "unplugin",
+    "VITE",
+    "witheslint"
+  ]
+}
