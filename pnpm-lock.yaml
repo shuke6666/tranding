@@ -59,6 +59,9 @@ importers:
       drizzle-orm:
         specifier: ^0.44.5
         version: 0.44.5(@libsql/client@0.15.15)
+      drizzle-zod:
+        specifier: ^0.8.3
+        version: 0.8.3(drizzle-orm@0.44.5(@libsql/client@0.15.15))(zod@4.1.8)
       hono:
         specifier: ^4.9.6
         version: 4.9.6
@@ -1939,6 +1942,12 @@ packages:
         optional: true
       sqlite3:
         optional: true
+
+  drizzle-zod@0.8.3:
+    resolution: {integrity: sha512-66yVOuvGhKJnTdiqj1/Xaaz9/qzOdRJADpDa68enqS6g3t0kpNkwNYjUuaeXgZfO/UWuIM9HIhSlJ6C5ZraMww==}
+    peerDependencies:
+      drizzle-orm: '>=0.36.0'
+      zod: ^3.25.0 || ^4.0.0
 
   electron-to-chromium@1.5.218:
     resolution: {integrity: sha512-uwwdN0TUHs8u6iRgN8vKeWZMRll4gBkz+QMqdS7DDe49uiK68/UX92lFb61oiFPrpYZNeZIqa4bA7O6Aiasnzg==}
@@ -5598,6 +5607,11 @@ snapshots:
   drizzle-orm@0.44.5(@libsql/client@0.15.15):
     optionalDependencies:
       '@libsql/client': 0.15.15
+
+  drizzle-zod@0.8.3(drizzle-orm@0.44.5(@libsql/client@0.15.15))(zod@4.1.8):
+    dependencies:
+      drizzle-orm: 0.44.5(@libsql/client@0.15.15)
+      zod: 4.1.8
 
   electron-to-chromium@1.5.218: {}
 
