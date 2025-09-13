@@ -15,13 +15,16 @@
     "@hono/trpc-server": "^0.4.0",
     "@libsql/client": "^0.15.15",
     "@trpc/server": "^11.5.1",
+    "@types/ws": "^8.18.1",
     "drizzle-orm": "^0.44.5",
     "drizzle-zod": "^0.8.3",
     "hono": "^4.9.6",
     "superjson": "^2.2.2",
+    "ws": "^8.18.3",
     "zod": "^4.1.8"
   },
   "devDependencies": {
+    "@types/node": "^24.3.1",
     "drizzle-kit": "^0.31.4"
   }
 }

@@ -10,7 +10,7 @@ export function App() {
       <Router>
         <Route
           path="/"
-          component={lazy(() => import('./views/users'))}
+          component={lazy(() => import('./views/klineRow'))}
         />
         <Route path="**" component={lazy(() => import('./views/404'))} />
       </Router>

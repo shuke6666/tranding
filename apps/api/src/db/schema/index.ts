@@ -1,4 +1,4 @@
 export * from './currency'
-export * from './kline'
+export * from './klineRow'
 export * from './order'
 export * from './user'

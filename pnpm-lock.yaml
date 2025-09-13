@@ -56,6 +56,9 @@ importers:
       '@trpc/server':
         specifier: ^11.5.1
         version: 11.5.1(typescript@5.9.2)
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
       drizzle-orm:
         specifier: ^0.44.5
         version: 0.44.5(@libsql/client@0.15.15)
@@ -68,10 +71,16 @@ importers:
       superjson:
         specifier: ^2.2.2
         version: 2.2.2
+      ws:
+        specifier: ^8.18.3
+        version: 8.18.3
       zod:
         specifier: ^4.1.8
         version: 4.1.8
     devDependencies:
+      '@types/node':
+        specifier: ^24.3.1
+        version: 24.3.1
       drizzle-kit:
         specifier: ^0.31.4
         version: 0.31.4
