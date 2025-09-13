@@ -1,0 +1,38 @@
+CREATE TABLE `currencies` (
+	`symbol` integer PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `unique_currency_name` ON `currencies` (`name`);--> statement-breakpoint
+CREATE TABLE `klineRows` (
+	`symbol` text NOT NULL,
+	`interval` text NOT NULL,
+	`start_time` integer,
+	`end_time` integer,
+	`data` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `orders` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`symbol` text NOT NULL,
+	`quantity` numeric,
+	`type` text NOT NULL,
+	`orig_type` text NOT NULL,
+	`price` numeric,
+	`stop_price` numeric,
+	`positionSide` text NOT NULL,
+	`close_position` text,
+	`side` text NOT NULL,
+	`status` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `users` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
