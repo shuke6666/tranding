@@ -4,6 +4,7 @@ import { createInsertSchema } from 'drizzle-zod'
 import z from 'zod'
 
 export const klineRows = sqliteTable('klineRows', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
   symbol: text('symbol').notNull(),
   interval: text('interval').notNull(),
   startTime: integer('start_time', { mode: 'timestamp' }),

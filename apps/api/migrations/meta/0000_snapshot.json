@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "862ccd08-4a1c-4a1a-8588-ecfbca29c3b6",
+  "id": "94abc2ed-596a-4abb-9299-ff704ed62fa5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "currencies": {
@@ -53,6 +53,13 @@
     "klineRows": {
       "name": "klineRows",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
         "symbol": {
           "name": "symbol",
           "type": "text",

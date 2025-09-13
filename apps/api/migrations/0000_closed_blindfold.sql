@@ -7,6 +7,7 @@ CREATE TABLE `currencies` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `unique_currency_name` ON `currencies` (`name`);--> statement-breakpoint
 CREATE TABLE `klineRows` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`symbol` text NOT NULL,
 	`interval` text NOT NULL,
 	`start_time` integer,
