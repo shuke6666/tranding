@@ -31,6 +31,17 @@ CREATE TABLE `orders` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `trades` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`symbol` text NOT NULL,
+	`price` numeric,
+	`qty` numeric,
+	`quoteQty` numeric,
+	`isBuyerMaker` integer,
+	`isRPITrade` integer,
+	`time` integer
+);
+--> statement-breakpoint
 CREATE TABLE `users` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL,

@@ -9,11 +9,22 @@ export default function KlineRow() {
     queryKey: ['klineRows.list'],
     queryFn: () => trpc.klineRows.list.query({ symbol: 'BTCUSDT', limit: 10, interval: '1m' }),
   }))
-
+  const trades = useQuery(() => ({
+    queryKey: ['trades.list'],
+    queryFn: () => trpc.trades.list.query({ symbol: 'BTCUSDT', limit: 10 }),
+  }))
   const create = useMutation(() => ({
     mutationFn: (newData: any) => trpc.klineRows.create.mutate(newData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['klineRows.list'] })
+    },
+  }))
+  const createTrades = useMutation(() => ({
+    mutationFn: (newData: any) => {
+      return trpc.trades.create.mutate(newData)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trades.list'] })
     },
   }))
 
@@ -25,6 +36,7 @@ export default function KlineRow() {
     }
     create.mutate(newData)
   }
+  const handleCreateTrades = () => {}
 
   return (
     <div class="flex flex-col h-full gap-4 p-4">
@@ -38,7 +50,9 @@ export default function KlineRow() {
           {create.isPending ? 'Creating...' : 'Create Kline Row'}
         </button>
       </div>
-
+      <button onClick={handleCreateTrades}>
+        createTrades
+      </button>
       <div class="mt-4">
         <Switch>
           <Match when={klineRows.isLoading}>
@@ -66,7 +80,23 @@ export default function KlineRow() {
               </div>
             </Show>
           </Match>
+
         </Switch>
+
+        <Show
+          when={trades.data && trades.data.length > 0}
+          fallback={<p>No users found. Click the button to create one!</p>}
+        >
+          <div class="flex flex-col gap-2">
+            <For each={trades.data}>
+              {trade => (
+                <div class="p-4 border rounded">
+                  {JSON.stringify(trade)}
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
       </div>
     </div>
   )
