@@ -12,6 +12,10 @@ export function App() {
           path="/"
           component={lazy(() => import('./views/klineRow'))}
         />
+        <Route
+          path="/currency"
+          component={lazy(() => import('./views/currency'))}
+        />
         <Route path="**" component={lazy(() => import('./views/404'))} />
       </Router>
     </QueryClientProvider>

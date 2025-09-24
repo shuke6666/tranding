@@ -1,3 +1,13 @@
+CREATE TABLE `continuousKlines` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`pair` text NOT NULL,
+	`contract_type` text NOT NULL,
+	`interval` text NOT NULL,
+	`start_time` integer,
+	`end_time` integer,
+	`data` text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `currencies` (
 	`symbol` integer PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
@@ -31,6 +41,19 @@ CREATE TABLE `orders` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `premiumIndexes` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`symbol` text,
+	`markPrice` text,
+	`indexPrice` text,
+	`interestRate` text,
+	`lastFundingRate` text,
+	`estimatedSettlePrice` text,
+	`nextFundingTime` integer NOT NULL,
+	`time` integer
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `premiumIndexes_symbol_unique` ON `premiumIndexes` (`symbol`);--> statement-breakpoint
 CREATE TABLE `trades` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`symbol` text NOT NULL,
@@ -48,3 +71,4 @@ CREATE TABLE `users` (
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );
+
