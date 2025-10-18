@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { observable } from '@trpc/server/observable'
 import { z } from 'zod'
+import methodHandlers from '../../bussiness/bookTicker'
 import { dataSourceManager } from '../../services/websocket'
 import { defineProcedure, defineRouter } from '../factory'
 
@@ -8,7 +9,7 @@ import { defineProcedure, defineRouter } from '../factory'
 const ee = new EventEmitter()
 
 const BASE_WS_URL = 'wss://fstream.binance.com/ws'
-const apiKey = 'bFFeZKjyzrkW7zqz4ALZmk'
+// const apiKey = 'bFFeZKjyzrkW7zqz4ALZmk'
 let localSocket: any = null
 
 // 模拟一个每秒更新的事件，用于 onTimeUpdate
@@ -17,7 +18,7 @@ export const subscriptionRouter = defineRouter({
   connect: defineProcedure.subscription(() => {
     return observable<string>((emit) => {
       localSocket = dataSourceManager.connectWs(BASE_WS_URL, (wsClient) => {
-        console.log('WebSocket connected:', wsClient)
+        console.log('WebSocket connected, readyState=', wsClient.readyState)
         emit.next(wsClient.readyState.toString())
       })
     })
@@ -28,12 +29,12 @@ export const subscriptionRouter = defineRouter({
       z.object({
         method: z.string(),
         params: z.array(z.string()),
+        subType: z.string(),
       }),
     )
     .subscription(({ input }) => {
       return observable<string>((emit) => {
         console.log('------收到的订阅请求:', input)
-
         const subscriptionMessage = JSON.stringify({
           method: input.method,
           params: input.params,
@@ -50,8 +51,11 @@ export const subscriptionRouter = defineRouter({
           return
         }
 
-        const onMessage = (data: string) => {
-          emit.next(data)
+        const onMessage = (data: any) => {
+          // 避免直接调用 hasOwnProperty，使用 Object.hasOwn 并确保 data 是对象
+          if (data && typeof data === 'object' && Object.hasOwn(data, 'result') && data.result === null) return
+          const resp = methodHandlers[input.subType]?.(data)
+          if (resp) emit.next(resp.toString())
         }
         if (localSocket)
           localSocket.on('message', onMessage)

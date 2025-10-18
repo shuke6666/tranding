@@ -7,59 +7,70 @@ import { secureHeaders } from 'hono/secure-headers'
 import { WebSocketServer } from 'ws'
 import { createHttpContext, createWsContext } from './trpc/context'
 import { router } from './trpc/routers'
+import { translateMessage } from './utils/socket'
 
+// HTTP + tRPC (REST 入口) ----------------------------
 const app = new Hono()
-
-// Middleware
 app.use('*', cors())
 app.use('*', secureHeaders())
-app.use('/trpc/*', async (c, next) => {
-  const clonedReq = c.req.raw.clone()
-  try {
-    const body = await clonedReq.json()
-    console.log('Incoming tRPC request body:', body)
-  } catch {
-    console.log('Could not log tRPC request body. It might be empty or not JSON.')
-    const textBody = await clonedReq.text()
-    console.log('Request body as text:', textBody)
-  }
-  await next()
-})
-app.use(
-  '/trpc/*',
-  trpcServer({
-    router,
-    createContext: createHttpContext,
-  }),
-)
+app.use('/trpc/*', trpcServer({ router, createContext: createHttpContext }))
 
 const server = serve(
   {
     fetch: app.fetch,
     port: 3030,
   },
-  (info) => {
-    console.log(`🚀 Server is running on http://localhost:${info.port}`)
-  },
+  info => console.log(`🚀 HTTP Server running on http://localhost:${info.port}`),
 )
 
-// Create WebSocket server
-const wss = new WebSocketServer({ port: 8080 })
-const handler = applyWSSHandler({
-  wss,
+// WebSocket (tRPC) -----------------------------
+const wssTrpc = new WebSocketServer({ port: 8080 })
+wssTrpc.on('connection', (ws) => {
+  // 主动回应客户端连接成功
+  ws.send(JSON.stringify({
+    type: 'connection',
+    status: 'open',
+    message: 'WebSocket connection established successfully',
+    timestamp: Date.now(),
+  }))
+})
+applyWSSHandler({
+  wss: wssTrpc,
   router,
   createContext: createWsContext,
 })
 
-// 监听进程信号，比如 pm2/Node 重启时通知客户端重连
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully')
-  handler.broadcastReconnectNotification()
-  wss.close()
-  server.close((err) => {
-    console.log('Server shut down')
-    process.exit(err ? 1 : 0)
+// WebSocket (custom ping/pong)  ----------------------------
+const wssRaw = new WebSocketServer({ port: 8081 })
+wssRaw.on('connection', (ws) => {
+  // 主动回应客户端连接成功
+  ws.send(JSON.stringify({
+    type: 'connection',
+    status: 'open',
+    message: 'WebSocket connection established successfully',
+    timestamp: Date.now(),
+  }))
+
+  ws.on('message', (data) => {
+    const content = translateMessage(data)
+    if (content.method === 'ping') {
+      ws.send(JSON.stringify({
+        type: 'pong',
+        timestamp: Date.now(),
+      }))
+    }
   })
+
+  ws.on('close', () => console.log('❌ Raw WebSocket closed'))
 })
 
-console.log(' WebSocket Server is running')
+// close
+process.on('SIGTERM', () => {
+  console.log('🧹 SIGTERM received, shutting down gracefully')
+  wssTrpc.close()
+  wssRaw.close()
+  server.close(() => {
+    console.log('✅ All servers closed')
+    process.exit(0)
+  })
+})

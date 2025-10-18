@@ -105,6 +105,9 @@ importers:
       superjson:
         specifier: ^2.2.2
         version: 2.2.2
+      ws:
+        specifier: ^8.18.3
+        version: 8.18.3
     devDependencies:
       '@iconify-json/lucide':
         specifier: ^1.2.67

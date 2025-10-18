@@ -1,55 +1,192 @@
 import EventEmitter from 'node:events'
 import WebSocket from 'ws'
+import { translateMessage } from '../utils/socket'
 
-/**
- * ManagedWebSocket 是一个通用的包装类，它封装了原生的 WebSocket 客户端，
- * 并提供了 EventEmitter 接口，允许外部订阅事件。
- * @param url - 要连接的完整 WebSocket URL。
- */
+export interface ManagedWebSocketOptions {
+  initialBackoffMs?: number
+  maxBackoffMs?: number
+  maxRetries?: number
+  heartbeatIntervalMs?: number
+  heartbeatTimeoutMs?: number
+}
+
 // eslint-disable-next-line unicorn/prefer-event-target
 export class ManagedWebSocket extends EventEmitter {
-  private ws: WebSocket
+  private ws?: WebSocket
   public readonly url: string
+  private options: Required<ManagedWebSocketOptions>
+  private retryCount = 0
+  private reconnectTimer: NodeJS.Timeout | null = null
+  private heartbeatTimer: NodeJS.Timeout | null = null
+  private heartbeatTimeoutTimer: NodeJS.Timeout | null = null
+  private manualClose = false
+  private lastPongAt = 0
+  private pendingMessages: string[] = []
 
-  constructor(url: string) {
+  constructor(url: string, options: ManagedWebSocketOptions = {}) {
     super()
     this.url = url
-    console.log(`Initializing WebSocket connection to ${url}`)
-    this.ws = new WebSocket(url)
+    this.options = {
+      initialBackoffMs: options.initialBackoffMs ?? 1000,
+      maxBackoffMs: options.maxBackoffMs ?? 30_000,
+      maxRetries: options.maxRetries ?? Infinity,
+      heartbeatIntervalMs: options.heartbeatIntervalMs ?? 15_000,
+      heartbeatTimeoutMs: options.heartbeatTimeoutMs ?? 10_000,
+    }
+
+    console.log(`Initializing ManagedWebSocket connection to ${url}`)
+    this.manualClose = false
+    this._connect()
+  }
+
+  private attachHandlers() {
+    if (!this.ws) return
+    this.ws.on('open', () => {
+      this.retryCount = 0
+      this.emit('open')
+      // flush pending messages
+      while (this.pendingMessages.length > 0 && this.ws && this.ws.readyState === WebSocket.OPEN) {
+        const m = this.pendingMessages.shift()!
+        try {
+          this.ws.send(m)
+        } catch (error) {
+          console.error('Failed to flush pending message:', error)
+          // put it back and break
+          this.pendingMessages.unshift(m)
+          break
+        }
+      }
+      // start heartbeat
+      this.startHeartbeat()
+    })
+
+    this.ws.on('message', data => this.emit('message', translateMessage(data)))
+    this.ws.on('error', (error) => {
+      console.error(`[ManagedWebSocket][error] url=${this.url}`, error)
+      this.emit('error', error)
+    })
+    this.ws.on('close', (code, reason) => {
+      try {
+        const reasonText = reason ? reason.toString() : ''
+        console.warn(`[ManagedWebSocket][close] url=${this.url} code=${code} reason=${reasonText} time=${new Date().toISOString()}`)
+      } catch {
+        console.warn('[ManagedWebSocket][close] url=', this.url, 'code=', code)
+      }
+      this.emit('close', code, reason)
+      this.stopHeartbeat()
+      if (!this.manualClose) this.scheduleReconnect()
+    })
+
+    // ws client supports 'pong' for heartbeat
+    this.ws.on('pong', () => {
+      this.lastPongAt = Date.now()
+    })
+  }
+
+  private _connect() {
+    if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
+      return
+    }
+
+    console.log(`ManagedWebSocket connecting to ${this.url}`)
+    this.ws = new WebSocket(this.url)
     this.attachHandlers()
   }
 
-  private translateMessage(data: WebSocket.Data) {
-    let jsonData: any
-    try {
-      const jsonString = data.toString('utf8')
-      jsonData = JSON.parse(jsonString)
-    } catch (error) {
-      console.error('Failed to parse WebSocket message as JSON:', error)
+  private scheduleReconnect() {
+    if (this.reconnectTimer) return
+    if (this.retryCount >= this.options.maxRetries) {
+      this.emit('failed', new Error('Max reconnect attempts reached'))
+      return
     }
-    return jsonData
+
+    const base = this.options.initialBackoffMs * Math.pow(2, this.retryCount)
+    const delay = Math.min(base, this.options.maxBackoffMs)
+    // add jitter
+    const jitter = Math.floor(Math.random() * Math.min(1000, delay))
+    const finalDelay = delay + jitter
+
+    console.log(`ManagedWebSocket scheduled reconnect in ${finalDelay}ms (attempt ${this.retryCount + 1})`)
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.retryCount += 1
+      this.emit('reconnect', this.retryCount)
+      this._connect()
+    }, finalDelay)
   }
 
-  // 将原生 ws 客户端的事件转发到 EventEmitter
-  private attachHandlers() {
-    this.ws.on('open', () => this.emit('open'))
-    this.ws.on('message', data => this.emit('message', this.translateMessage(data)))
-    this.ws.on('error', error => this.emit('error', error))
-    this.ws.on('close', (code, reason) => this.emit('close', code, reason))
+  private startHeartbeat() {
+    this.stopHeartbeat()
+    if (!this.ws) return
+    this.lastPongAt = Date.now()
+    this.heartbeatTimer = setInterval(() => {
+      try {
+        if (!this.ws) return
+        // if no pong in timeout window, assume dead
+        const elapsed = Date.now() - this.lastPongAt
+        if (elapsed > this.options.heartbeatIntervalMs + this.options.heartbeatTimeoutMs) {
+          console.warn('Heartbeat timeout, terminating socket')
+          try {
+            this.ws.terminate()
+          } catch {}
+          return
+        }
+        // send ping
+        this.ws.ping()
+        // set a timeout to check for pong (optional, covered by elapsed check)
+        if (this.heartbeatTimeoutTimer) clearTimeout(this.heartbeatTimeoutTimer)
+        this.heartbeatTimeoutTimer = setTimeout(() => {
+          // nothing here; next interval will detect missed pong
+        }, this.options.heartbeatTimeoutMs)
+      } catch (error) {
+        console.error('Heartbeat error:', error)
+      }
+    }, this.options.heartbeatIntervalMs)
   }
 
-  // 代理常用方法
+  private stopHeartbeat() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
+    if (this.heartbeatTimeoutTimer) {
+      clearTimeout(this.heartbeatTimeoutTimer)
+      this.heartbeatTimeoutTimer = null
+    }
+  }
+
+  // 发送，如果未就绪则抛错；可使用 queueMessage 来保证发送
   public send(data: any) {
-    this.ws.send(data)
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(data)
+    } else {
+      throw new Error('WebSocket not open')
+    }
+  }
+
+  // 把消息放入待发送队列，在重连后会自动 flush
+  public queueMessage(msg: string) {
+    this.pendingMessages.push(msg)
   }
 
   public close(code?: number, data?: string) {
-    this.ws.close(code, data as any)
+    this.manualClose = true
+    this.stopHeartbeat()
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    if (this.ws) {
+      try {
+        this.ws.close(code, data as any)
+      } catch (error) {
+        console.error('Error while closing WebSocket:', error)
+      }
+    }
   }
 
-  // 代理只读属性
   public get readyState(): number {
-    return this.ws.readyState
+    return this.ws ? this.ws.readyState : WebSocket.CLOSED
   }
 }
 
@@ -67,6 +204,26 @@ function connectWs(url: string, onOpen?: (ws: ManagedWebSocket) => void): Manage
   const existingClient = wsClients.get(url)
   if (existingClient) {
     console.log(`Connection for URL "${url}" already exists.`)
+    // 如果调用方提供了 onOpen 回调，确保在复用已存在的连接时也触发它：
+    if (onOpen) {
+      try {
+        if (existingClient.readyState === WebSocket.OPEN) {
+          setImmediate(() => {
+            console.log(`Existing connection for ${url} is already open; invoking onOpen callback.`)
+            onOpen(existingClient)
+          })
+        } else {
+          const handleOpen = () => {
+            console.log(`Existing connection for ${url} opened; invoking onOpen callback.`)
+            onOpen(existingClient)
+            existingClient.off('open', handleOpen)
+          }
+          existingClient.on('open', handleOpen)
+        }
+      } catch (error) {
+        console.error('Error while handling existing client onOpen notification:', error)
+      }
+    }
     return existingClient
   }
 
